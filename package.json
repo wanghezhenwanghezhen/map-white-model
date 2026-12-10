@@ -1,0 +1,33 @@
+{
+  "name": "map-white-model",
+  "version": "1.0.0",
+  "description": "White-model generation, four spatial analyses and versioned building sheets",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "bin": {
+    "map-white-model": "bin/map-white-model.js",
+    "map-white-model-mcp": "bin/mcp.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wanghezhenwanghezhen/map-white-model.git"
+  },
+  "license": "Apache-2.0",
+  "files": [
+    "bin",
+    "src",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md",
+    "licenses"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2"
+  }
+}
