@@ -9,7 +9,7 @@ const definitions={
 const list=Object.entries(definitions).map(([name,[properties,required,description]])=>({name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}}));
 async function answer(req){
   if(req.jsonrpc!=='2.0')throw Object.assign(Error('Invalid JSON-RPC request'),{code:-32600});
-  if(req.method==='initialize'){const requested=req.params?.protocolVersion;return {protocolVersion:['2025-11-25','2025-06-18','2025-03-26','2024-11-05'].includes(requested)?requested:'2025-11-25',capabilities:{tools:{}},serverInfo:{name:'map-white-model',version:'1.1.0'}};}
+  if(req.method==='initialize'){const requested=req.params?.protocolVersion;return {protocolVersion:['2025-11-25','2025-06-18','2025-03-26','2024-11-05'].includes(requested)?requested:'2025-11-25',capabilities:{tools:{}},serverInfo:{name:'map-white-model',version:'1.2.0'}};}
   if(req.method==='ping')return {};
   if(req.method==='tools/list')return {tools:list};
   if(req.method==='tools/call'){const {name,arguments:args={}}=req.params??{};if(!Object.hasOwn(operations,name))throw Object.assign(Error('Unknown tool'),{code:-32602});

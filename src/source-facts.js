@@ -4,7 +4,8 @@ export function applyClaims(input,evidence){
   if(evidence){
     need(evidence.revision===input.revision && Array.isArray(evidence.records),'Evidence revision or records mismatch');
     for(const fact of evidence.records){
-      const row=input.parcels.find(r=>r.id===fact.entityId);
+      const row=input.parcels.flatMap(r=>[r,...(input.source?.format==='work-order'?r.buildings??[]:[])]).find(r=>r.id===fact.entityId);
+      if(row?.memberIds && fact.part)need(row.memberIds.includes(fact.part),'Observation belongs to another building');
       need(row && typeof fact.field==='string' && typeof fact.value==='string' && fact.value.trim() &&
         /^https:\/\//.test(fact.url) && fact.quote && fact.reviewer,'Expected a reviewed, sourced observation on this map');
       (row.facts??=[]).push({...fact,status:'confirmed'});

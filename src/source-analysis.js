@@ -17,6 +17,7 @@ export function sourceAnalysis(opt){
   need(opt.input && opt.out,'Supply --input HANDOFF --out NEW_DIRECTORY');
   const data = fs.readFileSync(opt.input);
   const input = validate(JSON.parse(data.toString('utf8')));
+  need(input.source?.context?.phase!=='research','Supply designed geometry after roster research');
   need(input.schema==='map-edit-assist.source/1' && input.stage==='candidate','Expected a source handoff');
   if(opt.expectedRevision)need(input.revision===opt.expectedRevision,'Input revision changed');
   const dest = path.resolve(opt.out);

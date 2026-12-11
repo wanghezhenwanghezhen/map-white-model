@@ -70,7 +70,7 @@ export function mapHeading(scene){
   const title='地图编辑辅助工具·'+(sample?'使用示意·':'')+place+(sample&&m.partial?'（局部）':'');
   const buildings=new Set();let unresolved=false;
   for(const p of scene.parcels){
-    const members=(p.members??[]).filter(m=>m.role==='building');
+    const members=(p.members??[]).filter(m=>m.role==='building'&&m.kind!=='bridge');
     if(!members.length&&p.planningAction==='building'&&!p.host)unresolved=true;
     for(const member of members){if(member.buildingId)buildings.add(member.buildingId);else unresolved=true;}
   }
@@ -78,6 +78,7 @@ export function mapHeading(scene){
   const date=m.updatedAt??'时间待补';
   const subtitle=['Map Edit Assist',...(sample?['Example']:[]),scene.parcels.length+' 个地块',count,date].join(' · ');
   if(scene.schema==='map-edit-assist.source/1'){
+    if(scene.source?.format==='work-order')return {title,subtitle:['工单地块',count,'候选白模 · 设计值见逐栋制作单'].join(' · ')};
     const note=scene.source?.format==='osm'?'OSM 轮廓':'规划图区域';
     return {title,subtitle:[note+' '+scene.parcels.length+' 项','候选灰模 · 高度来源见制作单',scene.source?.attribution].filter(Boolean).join(' · ')};
   }

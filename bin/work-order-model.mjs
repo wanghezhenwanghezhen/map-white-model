@@ -65,7 +65,7 @@ function localPart(m, block, recipe) {
   const turns=(recipe.rotation ?? 0)/90;
   const [lx,lz]=[[dx,dz],[dz,-dx],[-dx,-dz],[-dz,dx]][turns];
   const dims=turns%2 ? [h,m.height,w] : [w,m.height,h];
-  return {id:m.id,name:m.name,group:m.group,primitive:m.primitive,basis:m.basis,
+  return {id:m.id,name:m.name,group:m.group,kind:m.kind,connects:m.connects,primitive:m.primitive,
     size:dims,center:[lx,0.18+m.base+m.height/2,lz]};
 }
 
@@ -82,7 +82,8 @@ export default async function build(THREE, ctx) {
       : new THREE.BoxGeometry(1, 1, 1);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = part.name;
-    mesh.userData = {memberId:part.id, building:part.group};
+    mesh.userData = {memberId:part.id, kind:part.kind??'body',
+      ...(part.kind==='bridge'?{connects:part.connects}:{building:part.group})};
     mesh.scale.set(...part.size);
     mesh.position.set(...part.center);
     root.add(mesh);
@@ -118,6 +119,110 @@ function emit(directory, files, dryRun) {
   return 'created';
 }
 
+const epsilon=1e-6;
+const close=(a,b)=>Math.abs(a-b)<=epsilon;
+const top=m=>m.base+m.height;
+function gaps(a,b) {
+  const [x,y,w,d]=a.rect, [u,v,s,t]=b.rect;
+  return [Math.min(x+w,u+s)-Math.max(x,u),Math.min(y+d,v+t)-Math.max(y,v),
+    Math.min(top(a),top(b))-Math.max(a.base,b.base)];
+}
+function connected(ids,edges) {
+  const reached=new Set([ids[0]]);
+  for(let i=0;i<ids.length;i++)for(const [a,b] of edges) {
+    if(reached.has(a))reached.add(b);
+    if(reached.has(b))reached.add(a);
+  }
+  return ids.every(id=>reached.has(id));
+}
+function endpointSides(link,body) {
+  if(link.primitive!=='box'||body.primitive!=='box')return [];
+  const [x,y,w,d]=link.rect, [u,v,s,t]=body.rect;
+  const [dx,dz,dy]=gaps(link,body);
+  const sides=[];
+  if(dy>epsilon) {
+    if(dz>epsilon && close(x,u+s))sides.push('w');
+    if(dz>epsilon && close(x+w,u))sides.push('e');
+    if(dx>epsilon && close(y,v+t))sides.push('n');
+    if(dx>epsilon && close(y+d,v))sides.push('s');
+  }
+  return sides;
+}
+function auditOrder(parcel,context,options) {
+  const {requirements:r={},review,reviewSha256,binding}=context;
+  if(options.strict||options.constraints||review) {
+    check(review && options.constraints && hash(fs.readFileSync(options.constraints))===reviewSha256,
+      'Supply the original reviewed --constraints file');
+    const original=json(fs.readFileSync(options.constraints));
+    check(JSON.stringify(original)===JSON.stringify(review) &&
+      Object.entries(binding).every(([k,v])=>review.binding?.[k]===v)&&
+      JSON.stringify(review.requirements)===JSON.stringify(r),'Review differs from source');
+  }
+  const tests=[];
+  const record=(rule,pass,expected,actual)=>tests.push({rule,pass,expected,actual});
+  const members=parcel.members;
+  const bodies=members.filter(m=>m.kind!=='bridge'),links=members.filter(m=>m.kind==='bridge');
+  const group=m=>m.buildingId??m.group??m.id;
+  const ids=[...new Set(bodies.map(group))];
+  const grouped=Object.groupBy(bodies,group);
+  const [x,y,w,d]=parcel.rect;
+  const margin=[
+    Math.min(...members.map(m=>m.rect[0]-x)),Math.min(...members.map(m=>m.rect[1]-y)),
+    Math.min(...members.map(m=>x+w-m.rect[0]-m.rect[2])),
+    Math.min(...members.map(m=>y+d-m.rect[1]-m.rect[3]))];
+  if(r.count!=null)record('count',ids.length===r.count,r.count,ids.length);
+  if(r.entrance)record('entrance',context.entrance===r.entrance,r.entrance,context.entrance);
+  for(const key of ['setbackM','minSetbackM'])if(r[key]!=null)
+    record(key,margin.every(n=>key==='setbackM'?close(n,r[key]):n+epsilon>=r[key]),r[key],margin);
+  const edges=[],heights=new Map();
+  for(const id of ids){
+    const parts=grouped[id], height=Math.max(...parts.map(top));
+    heights.set(id,height);
+    if(r.heightM!=null)record('heightM/'+id,close(height,r.heightM),r.heightM,height);
+    if(review||r.separate||r.topConnected){
+      const edges=[];
+      for(const [i,m] of parts.entries())for(const other of parts.slice(i+1)){
+        const span=gaps(m,other);
+        if(span.every(n=>n>=-epsilon)&&span.filter(n=>n>epsilon).length>=2)edges.push([m.id,other.id]);
+      }
+      record('body/'+id,parts.some(m=>close(m.base,0))&&connected(parts.map(m=>m.id),edges),
+        'one grounded group of connected envelopes',parts.map(m=>m.id));
+    }
+  }
+  if(r.maxHeightM!=null || r.heightM!=null) {
+    const roof=Math.max(...members.map(top));
+    const cap=Math.min(r.maxHeightM??Infinity,r.heightM??Infinity);
+    record('upperLimit',roof<=cap+epsilon,cap,roof);
+  }
+  if(r.separate||review){
+    const conflicts=[];
+    for(const [i,m] of bodies.entries())for(const other of bodies.slice(i+1))if(group(m)!==group(other)){
+      const span=gaps(m,other);
+      if(span.every(n=>n>epsilon)||(r.separate&&span.every(n=>n>=-epsilon)))conflicts.push([m.id,other.id]);
+    }
+    record('independentBodies',!conflicts.length,r.separate?'disjoint envelopes':'no overlap',conflicts);
+  }
+  for(const link of links){
+    const [a,b]=link.connects??[];
+    const sides=id=>(grouped[id]??[]).filter(m=>!r.topConnected||
+      (close(top(link),heights.get(id))&&close(top(m),top(link)))).flatMap(m=>endpointSides(link,m));
+    const left=sides(a),right=sides(b);
+    const opposite={e:'w',w:'e',n:'s',s:'n'};
+    const crosses=bodies.filter(m=>gaps(link,m).every(v=>v>epsilon)).map(m=>m.id);
+    const ok=a!==b&&link.base>epsilon&&!crosses.length&&left.some(side=>right.includes(opposite[side]));
+    record('bridge/'+link.id,ok,r.topConnected?'two opposite roof contacts':'two opposite contacts',
+      {buildings:[a,b],left,right,crosses,roof:top(link)});
+    if(ok)edges.push([a,b]);
+  }
+  if(r.topConnected)record('topConnected',ids.length>1&&connected(ids,edges),'one connected roof graph',edges);
+  const audit={mode:review?'reviewed':'automatic-hints',tests,buildingIds:ids,bridges:links.length,
+    scope:'geometry only',needsManualReview:!review||review.manual.length>0,
+    setbacksWNES:margin,heightsM:Object.fromEntries(heights),manual:review?.manual??[],reviewSha256};
+  const failures=tests.filter(t=>!t.pass);
+  if(failures.length)throw Object.assign(Error('Unmet requirements: '+failures.map(x=>x.rule).join(', ')),{audit});
+  return audit;
+}
+
 function run(opt) {
   check(opt.input,'Supply --input source.json');
   const {revision, ...source} = json(fs.readFileSync(opt.input));
@@ -126,6 +231,7 @@ function run(opt) {
     source.units?.horizontal==='m' && source.units.vertical==='m','Expected one metric work-order handoff');
   check(hash(JSON.stringify(source))===revision,'Source revision changed; rebuild the handoff');
   const context=source.source.context;
+  check(context.phase!=='research','Research roster has no modeled geometry');
   const {binding,entrance}=context;
   const recipeBytes=fs.readFileSync(opt.recipe);
   const recipe=json(recipeBytes);
@@ -142,6 +248,7 @@ function run(opt) {
   check(['north','east','south','west','none'].includes(entrance),'Invalid entrance direction');
   check(parcel.members?.length,'Missing masses');
   const parts=parcel.members.map(m=>localPart(m,parcel.rect,recipe));
+  const audit=auditOrder(parcel,context,opt);
   const files=[['model.mjs',moduleText(parts)],['manifest.json',JSON.stringify({entrance})+'\n']];
   const target=path.resolve(opt.out);
   const nativeDir=fs.realpathSync(path.dirname(path.resolve(opt.recipe)));
@@ -153,7 +260,7 @@ function run(opt) {
       (!job.mode || job.mode==='create'), 'Base model requires a separate candidate directory and manual merge');
   }
   const result=emit(target,files,opt.check);
-  return {status:result,revision,parts:parts.length,entrance,requiresHostExport:true,
+  return {status:result,revision,audit,parts:parts.length,entrance,requiresHostExport:true,
     hashes:Object.fromEntries(files.map(([name,bytes])=>[name,hash(bytes)]))};
 }
 
@@ -161,11 +268,11 @@ try {
   const {values} = parseArgs({options:{
     input:{type:'string'},job:{type:'string',default:'job.json'},
     recipe:{type:'string',default:'output/recipe.json'},out:{type:'string',default:'output'},
-    check:{type:'boolean'},help:{type:'boolean'}
+    constraints:{type:'string'},strict:{type:'boolean'},check:{type:'boolean'},help:{type:'boolean'}
   }});
-  if (values.help) console.log('work-order-model --input source.json [--job job.json] [--recipe output/recipe.json] [--out output] [--check]');
+  if (values.help) console.log('work-order-model --input source.json [--job job.json] [--recipe output/recipe.json] [--out output] [--constraints review.json --strict] [--check]');
   else console.log(JSON.stringify(run(values)));
 } catch (error) {
-  console.error(JSON.stringify({status:'blocked',message:error.message}));
+  console.error(JSON.stringify({status:'blocked',message:error.message,audit:error.audit}));
   process.exitCode=1;
 }

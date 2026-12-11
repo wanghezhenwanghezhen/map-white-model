@@ -2,16 +2,30 @@
 
 ## Codex 工单接入
 
+推荐使用 [地图白模工作流](https://github.com/wanghezhenwanghezhen/map-production-workflow/tree/v1.0.0)。将 [单链接说明](https://raw.githubusercontent.com/wanghezhenwanghezhen/map-production-workflow/v1.0.0/CODEX.md) 附在单次工单里即可查阅，无需全局安装。使用统一的 1.2.0 工具组合，先复核要求再设计。底模、地形和生产导出仍由宿主管理。
+
 把工单快照交付为宿主可读取的建模模块和入口清单。已有 Node.js 22.13+ 时，工单入口可以单文件运行。打开 [Codex 使用说明](CODEX.md) 获取可复制的提示词、离线入口及验证方法。
 
 读取带修订的地图清单，生成平面、可旋转白模 GLB、四类分析图和逐栋制作单。可单独使用随包快照，也可接收[地图数据导入](https://github.com/wanghezhenwanghezhen/map-data-import)提供的 OSM 或规划图识别结果。
+
+### 从已有地图规划接单
+
+在当前工单目录先执行 `node .map-tools/work-order.mjs --inspect --out review.json`。对照工单填写复核人、原因、原约束和人工项。按 [完整示例与命令](CODEX.md) 编写 `design.json`，为每栋指定稳定 ID，桥连接两栋楼的 ID。然后执行以下命令。
+
+```sh
+node .map-tools/work-order.mjs --strict --constraints review.json --design design.json --out source.json --sheets sheets.json
+node .map-tools/work-order-model.mjs --strict --constraints review.json --input source.json --check
+node .map-tools/work-order-model.mjs --strict --constraints review.json --input source.json
+```
+
+一个工单保留一份地块模型。`sheets.json` 为逐栋白模初单，完整包的 `intake` 与分析命令另出每栋四阶段制作单。平台使用 `output/model.mjs` 和仅含入口的 `output/manifest.json`。已有底模或返修时两次白模命令都加 `--out 新候选目录`，经复核后由宿主导出。数字识别覆盖部分明确表述，不能替代原文和设计检查。
 
 ## 安装与独立使用
 
 需要 Node.js 22.13 或更高版本。PNG 渲染的原生依赖由 npm 随当前平台安装。白模生成和离线审核均可在本机完成。
 
 ```sh
-npm install --global https://github.com/wanghezhenwanghezhen/map-white-model/releases/download/v1.1.0/map-white-model-1.1.0.tgz
+npm install --global https://github.com/wanghezhenwanghezhen/map-white-model/releases/download/v1.2.0/map-white-model-1.2.0.tgz
 map-white-model example --out sample
 map-white-model --input sample/source.json --out result
 ```

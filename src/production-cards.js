@@ -1,3 +1,4 @@
+import {productionRows,identity} from './buildings.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -58,7 +59,7 @@ function resolveRoute(p,binding,catalog,base){
     }catch(e){issues.push(kind+':'+(e.code??e.message));}
   }
   return {category:category??null,method:category==='地标建筑'?'gemini-stage-gaps':category?'versioned-library':'await-classification',
-    basis:binding.basis??(classified?'snapshot.classification':mapped.length?p.sourceRef:null),alternatives,
+    basis:binding.basis??p.classification?.basis?.category??(classified?'snapshot.classification':mapped.length?p.sourceRef:null),alternatives,
     decision:binding.categoryDecision??null,sources,issues,
     status:issues.length?'needs-review':category==='地标建筑'?'research-by-gap':'matched'};
 }
@@ -125,7 +126,9 @@ function materialsAt(binding,stage,prior,base,revision,save){
 
 export function productionCards({project,scene,inventory,opt,write,inputHash}){
   const config=opt.production?read(opt.production):{revision:project.revision,bindings:[]};
-  checkConfig(config,project);
+  inventory=productionRows(project,inventory);
+  scene={...scene,parcels:productionRows(project,scene.parcels)};
+  checkConfig(config,{...project,parcels:inventory});
   const base=path.dirname(path.resolve(opt.production??opt.input));
   const prev=opt.previous?read(opt.previous):null;
   if(prev)need(prev.schema==='map-edit-assist.production/1' && prev.mapId===project.mapId,'Wrong previous production report');
@@ -180,7 +183,7 @@ export function productionCards({project,scene,inventory,opt,write,inputHash}){
         scope:f.scope??p.id,source:f.url??f.source??p.sourceRef,sourceStatus:f.status,
         strength:['observed','confirmed'].includes(f.status)?'required':'preference',
         weight:['observed','confirmed'].includes(f.status)?1:0.5}));
-      const data={entityId:p.id,stage,dependency:previous?.hash??null,boundaryHash:signature(boundary),geometryKey,sourceInputs,instructions,
+      const data={entityId:p.id,...identity(p),stage,dependency:previous?.hash??null,boundaryHash:signature(boundary),geometryKey,sourceInputs,instructions,
         fields:fields[stage],facts:inputs,gaps,conflicts,classification:p.classification,tags:p.designTags,
         route:stage==='parcel'?{category:route.category,basis:route.basis,decision:route.decision}:undefined,
         routeIssues:route.issues.filter(s=>!s.includes(':') || stageKinds[stage].includes(s.split(':')[0])),
@@ -195,7 +198,7 @@ export function productionCards({project,scene,inventory,opt,write,inputHash}){
         decision:current.at(-1)??null,staleDecisions:history.filter(r=>!current.includes(r))});
       inherited=[...materials,...outputs];
     }
-    return {id:p.id,name:p.name,route,facts,boundary,cards};
+    return {id:p.id,name:p.name,...identity(p),route,facts,boundary,cards};
   });
   return {schema:'map-edit-assist.production/1',mapId:project.mapId,revision:project.revision,inputSha256:inputHash,
     attribution:project.source.attribution,entities,infill:project.infill??null};

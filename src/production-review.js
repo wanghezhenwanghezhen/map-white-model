@@ -24,6 +24,12 @@ function draw(){
  const e=entity(),b=by('body');b.replaceChildren();const h=node('article',null,b);node('h2',e.name,h);node('p',(e.route.category||'待分类')+' · '+e.route.method,h);
  node('p',e.route.basis||'待补分类依据',h);if(e.route.issues.length)node('p',e.route.issues.join(' / '),h);
  json('资料来源与实际命中（'+e.route.sources.length+'）',e.route,h);json('共用事实与出处（'+e.facts.length+'）',e.facts,h);
+ if(e.parcelId){
+  node('p','地块 '+e.plotName+' · '+e.parcelId,h);
+  node('p','主体构件 '+e.memberIds.join('、')+' · 关联桥梁 '+(e.bridgeIds.join('、')||'无'),h);
+  json('本栋分类与标签',{classification:e.classification,tags:e.designTags},h);
+  json('所在地块资料',{classification:e.plotClassification,tags:e.plotTags,facts:e.plotFacts},h);
+ }
  json('地块边界与量纲',e.boundary,h);
  for(const c of e.cards){
  const a=node('article',null,b);node('h3',names[c.stage],a);node('p','制作单已生成 · '+(c.execution==='asset-produced'?'已生成文件':'下游资产待平台执行'),a);
