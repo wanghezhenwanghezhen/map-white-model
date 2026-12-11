@@ -144,7 +144,8 @@ export function productionCards({project,scene,inventory,opt,write,inputHash}){
     const route=resolveRoute(p,binding,config.catalog??[],base);
     const facts=shared(p),cards=[],key=digest(p.id).slice(0,20);
     const boundary={field:'source-footprint',geometry:p.geometry,units:project.units,appliesTo:p.id,
-      interpretation:project.source.format==='osm'?'observed building outline or adopted design footprint':'calibrated design cell boundary',
+      interpretation:project.source.format==='work-order' ? 'work-order plot boundary in metres' :
+        project.source.format==='osm'?'observed building outline or adopted design footprint':'calibrated design cell boundary',
       strength:'required',source:p.sourceRef??project.source.sha256};
     const priorEntity=prev?.entities.find(e=>e.id===p.id);
     let inherited=[];

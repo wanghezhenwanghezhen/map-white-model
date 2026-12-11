@@ -1,5 +1,9 @@
 # 白模分析 · Map White Model
 
+## Codex 工单接入
+
+把工单快照交付为宿主可读取的建模模块和入口清单。已有 Node.js 22.13+ 时，工单入口可以单文件运行。打开 [Codex 使用说明](CODEX.md) 获取可复制的提示词、离线入口及验证方法。
+
 读取带修订的地图清单，生成平面、可旋转白模 GLB、四类分析图和逐栋制作单。可单独使用随包快照，也可接收[地图数据导入](https://github.com/wanghezhenwanghezhen/map-data-import)提供的 OSM 或规划图识别结果。
 
 ## 安装与独立使用
@@ -7,7 +11,7 @@
 需要 Node.js 22.13 或更高版本。PNG 渲染的原生依赖由 npm 随当前平台安装。白模生成和离线审核均可在本机完成。
 
 ```sh
-npm install --global https://github.com/wanghezhenwanghezhen/map-white-model/releases/download/v1.0.0/map-white-model-1.0.0.tgz
+npm install --global https://github.com/wanghezhenwanghezhen/map-white-model/releases/download/v1.1.0/map-white-model-1.1.0.tgz
 map-white-model example --out sample
 map-white-model --input sample/source.json --out result
 ```

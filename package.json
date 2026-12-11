@@ -1,6 +1,6 @@
 {
   "name": "map-white-model",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "White-model generation, four spatial analyses and versioned building sheets",
   "type": "module",
   "engines": {
@@ -8,7 +8,8 @@
   },
   "bin": {
     "map-white-model": "bin/map-white-model.js",
-    "map-white-model-mcp": "bin/mcp.js"
+    "map-white-model-mcp": "bin/mcp.js",
+    "map-white-order": "bin/work-order-model.mjs"
   },
   "repository": {
     "type": "git",
@@ -22,7 +23,8 @@
     "README.md",
     "LICENSE",
     "THIRD-PARTY-NOTICES.md",
-    "licenses"
+    "licenses",
+    "CODEX.md"
   ],
   "scripts": {
     "test": "node --test"

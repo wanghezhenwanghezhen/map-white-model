@@ -11,6 +11,8 @@ export function applyClaims(input,evidence){
       if(fact.field==='height' && fact.scope==='whole-building'){
         const value=Number(fact.value);
         need(Number.isFinite(value)&&value>0&&fact.unit==='m'&&input.units.vertical==='m','Expected a positive metric whole-building height');
+        // A surveyed building height is evidence, not a uniform height for every designed wing and bridge.
+        if(input.source?.format==='work-order')continue;
         need(row.height==null||['unknown','design.placeholder','inferred.levels'].includes(row.heightSource)||Math.abs(row.height-value)<0.001,'Conflicting height observation');
         row.height=value;row.heightSource='reviewed.source';
         for(const m of row.members){

@@ -33,7 +33,7 @@ export function sourceAnalysis(opt){
   applyClaims(input,packet);
   const inventory=input.parcels.map(p=>({...p,facts:p.facts??[],gaps:[
     ...(p.name===p.id?['object name']:[]),
-    ...(['unknown','design.placeholder','inferred.levels'].includes(p.heightSource)?['verified height']:[]),
+    ...(['unknown','design.placeholder','design.work-order','inferred.levels'].includes(p.heightSource)?['verified height']:[]),
     ...(!p.use?['function']:[])
   ]}));
   const scene={...input,parcels:inventory.map(p=>mass(p,input.units))};
@@ -75,7 +75,7 @@ export function sourceAnalysis(opt){
     for(const kind of kinds){
       const {report,image,checks}=maps(kind,scene,view);
       if(kind==='roofElevation'||kind==='occlusion'){
-        report.heightCaveats=inventory.filter(p=>['design.placeholder','inferred.levels'].includes(p.heightSource)).map(p=>p.id);
+        report.heightCaveats=inventory.filter(p=>['design.placeholder','design.work-order','inferred.levels'].includes(p.heightSource)).map(p=>p.id);
       }
       write(kind+'.json',{...report,status:'draft',checks});write(kind+'.png',image);
       reports[kind]={rows:report.rows?.length??0,gaps:report.gaps.length};
